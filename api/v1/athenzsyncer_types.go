@@ -33,6 +33,13 @@ type AthenzSyncerSpec struct {
 	// foo is an example field of AthenzSyncer. Edit athenzsyncer_types.go to remove/update
 	// +optional
 	Foo *string `json:"foo,omitempty"`
+
+	// `athenzDomain` is the Athenz domain to be synced by this AthenzSyncer.
+	// It also syncs all the subdomains under this domain.
+	AthenzDomain string `json:"athenzDomain"`
+
+	// `zmsURL` is the ZMS endpoint URL of the Athenz server to sycn against
+	ZMSURL string `json:"zmsURL"`
 }
 
 // AthenzSyncerStatus defines the observed state of AthenzSyncer.
