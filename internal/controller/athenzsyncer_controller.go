@@ -18,6 +18,10 @@ package controller
 
 import (
 	"context"
+	"crypto/tls"
+	"fmt"
+	"io"
+	"net/http"
 
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -47,9 +51,44 @@ type AthenzSyncerReconciler struct {
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.22.4/pkg/reconcile
 func (r *AthenzSyncerReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	_ = logf.FromContext(ctx)
+	log := logf.FromContext(ctx)
 
-	// TODO(user): your logic here
+	var syncer identityv1.AthenzSyncer
+	if err := r.Get(ctx, req.NamespacedName, &syncer); err != nil {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	targetDomain := syncer.Spec.AthenzDomain
+	zmsURL := syncer.Spec.ZMSURL
+
+	log.Info("Reconciling AthenzSyncer ...", "AthenzSyncer", req.NamespacedName, "Target", targetDomain, "URL", zmsURL)
+
+	tr := &http.Transport{
+		TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+	}
+	httpClient := &http.Client{Transport: tr}
+
+	fullURL := fmt.Sprintf("%s/domain/%s", zmsURL, targetDomain)
+
+	resp, err := httpClient.Get(fullURL)
+	if err != nil {
+		log.Error(err, "🔥 Failed to connect to Athenz Server")
+	} else {
+		defer resp.Body.Close()
+		bodyBytes, _ := io.ReadAll(resp.Body)
+		bodyString := string(bodyBytes)
+
+		// if response is 200
+		if resp.StatusCode == 200 {
+			preview := bodyString
+			if len(bodyString) > 200 {
+				preview = bodyString[:200] + "..."
+			}
+			log.Info("✅ Athenz Response OK!", "StatusCode", resp.StatusCode, "Data", preview)
+		} else {
+			log.Info("⚠️ Athenz Returned Error", "StatusCode", resp.StatusCode)
+		}
+	}
 
 	return ctrl.Result{}, nil
 }
