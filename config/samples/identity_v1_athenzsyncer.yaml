@@ -1,0 +1,9 @@
+apiVersion: identity.ajktown.com/v1
+kind: AthenzSyncer
+metadata:
+  labels:
+    app.kubernetes.io/name: my-athenz-syncer
+    app.kubernetes.io/managed-by: kustomize
+  name: athenzsyncer-sample
+spec:
+  # TODO(user): Add fields here
